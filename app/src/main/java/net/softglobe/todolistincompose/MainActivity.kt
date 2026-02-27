@@ -26,27 +26,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : ComponentActivity() {
+
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val app = application as TodoApp
+        val viewModel = ViewModelProvider(
+            owner = this,
+            factory = TodoViewModelFactory(app.repository)
+        )[TodoViewModel::class.java]
         enableEdgeToEdge()
         setContent {
-            val todoItemList = remember {
-                mutableStateListOf<TodoItem>(
-                    TodoItem(
-                        id = 1L,
-                        todoTitle = "Task 1"
-                    )
-                )
-            }
+
+            val todoItemList by viewModel.todoItemList.collectAsStateWithLifecycle()
 
             var showAddTodoDialog by remember {
                 mutableStateOf(false)
@@ -92,8 +94,7 @@ class MainActivity : ComponentActivity() {
                                     checked = item.isCompleted,
                                     onCheckedChange = { newValue ->
                                         val updatedItem = item.copy(isCompleted = newValue)
-                                        val itemIndex = todoItemList.indexOfFirst { it.id == item.id }
-                                        todoItemList[itemIndex] = updatedItem
+                                        viewModel.upsertTodoItem(updatedItem)
                                     }
                                 )
                                 Text(item.todoTitle)
@@ -132,9 +133,8 @@ class MainActivity : ComponentActivity() {
                             todoTitle = newValue
                         },
                         onAddClicked = {
-                            todoItemList.add(
+                            viewModel.upsertTodoItem(
                                 TodoItem(
-                                    id = System.currentTimeMillis(),
                                     todoTitle = todoTitle
                                 )
                             )
@@ -146,8 +146,7 @@ class MainActivity : ComponentActivity() {
                         onEditClicked = {
                             selectedTodoItem?.let { todoItem ->
                                 val updatedItem = todoItem.copy(todoTitle = todoTitle)
-                                val itemIndex = todoItemList.indexOfFirst { it.id == todoItem.id }
-                                todoItemList[itemIndex] = updatedItem
+                                viewModel.upsertTodoItem(updatedItem)
                             }
                             showAddTodoDialog = false
                             todoTitle = ""
@@ -165,8 +164,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onDeleteClicked = {
                             selectedTodoItem?.let { todoItem ->
-                                val itemIndex = todoItemList.indexOfFirst { it.id == todoItem.id }
-                                todoItemList.removeAt(itemIndex)
+                                viewModel.deleteTodo(todoItem)
                             }
                             showDeleteTodoDialog = false
                             selectedTodoItem = null
